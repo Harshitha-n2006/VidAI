@@ -8,11 +8,11 @@ import cookieParser from "cookie-parser";
 import { channel } from "diagnostics_channel";
 import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
-const cookieOptions={
-  httpOnly:true,
-  secure:process.env.NODE_ENV==="production",
-  sameSite:"lax"
-}
+const cookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
+};
 
 // Generate Access Token and Refresh Token
 const gt = async (userId) => {
