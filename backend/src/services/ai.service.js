@@ -213,24 +213,61 @@ if (
     );
 }
 
-    for (const item of result.quiz) {
 
-        if (
-            typeof item.question !== "string" ||
-            !Array.isArray(item.options) ||
-            item.options.length !== 4 ||
-            typeof item.correctAnswer !== "string" ||
-            typeof item.explanation !== "string"
-        ) {
-            throw new Error("Invalid quiz question structure");
-        }
+for (let index = 0; index < result.quiz.length; index++) {
+    const item = result.quiz[index];
 
-        if (!item.options.includes(item.correctAnswer)) {
-            throw new Error(
-                "Quiz correct answer does not match any option"
-            );
-        }
+    if (
+        !item ||
+        typeof item.question !== "string" ||
+        !Array.isArray(item.options) ||
+        item.options.length !== 4 ||
+        typeof item.correctAnswer !== "string" ||
+        typeof item.explanation !== "string"
+    ) {
+        throw new Error(
+            `Invalid quiz question structure at question ${index + 1}`
+        );
     }
+
+    const options = item.options.map(option =>
+        typeof option === "string" ? option.trim() : ""
+    );
+
+    if (options.some(option => !option)) {
+        throw new Error(
+            `Invalid options at quiz question ${index + 1}`
+        );
+    }
+
+    const answer = item.correctAnswer.trim();
+
+    let correctOption = options.find(
+        option => option.toLowerCase() === answer.toLowerCase()
+    );
+
+    // Also accept A, B, C, D or Option A, Option B, etc.
+    const letterMatch = answer.match(/^(?:option\s*)?([A-D])$/i);
+
+    if (!correctOption && letterMatch) {
+        const optionIndex =
+            letterMatch[1].toUpperCase().charCodeAt(0) - 65;
+
+        correctOption = options[optionIndex];
+    }
+
+    if (!correctOption) {
+        throw new Error(
+            `Quiz question ${index + 1}: correct answer does not match any option`
+        );
+    }
+
+    item.question = item.question.trim();
+    item.options = options;
+    item.correctAnswer = correctOption;
+    item.explanation = item.explanation.trim();
+}
+
 
     // 7. Return study material
     return result;
