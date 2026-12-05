@@ -1,8 +1,8 @@
 import mongoose from "mongoose"
 import {Comment} from "../models/comment.model.js"
-import {Apierror} from "./utils/Apierror.js"
+import {Apierror} from "../utils/ApiError.js"
 import {Apiresponse} from "../utils/ApiResponse.js"
-import {asynchandler} from "./utils/asynchandler.js"
+import {asynchandler} from "../utils/asyncHandler.js"
 
 const getVideoComments = asynchandler(async (req, res) => {
     //TODO: get all comments for a video
