@@ -4,4 +4,4 @@ faster-whisper
 python-multipart
 requests
 python-dotenv
-yt-dlp
+yt-dlp[default]

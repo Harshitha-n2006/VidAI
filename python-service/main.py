@@ -13,6 +13,11 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, HttpUrl
 from faster_whisper import WhisperModel
+DENO_BIN = Path(__file__).resolve().parent / ".deno" / "bin"
+
+os.environ["PATH"] = (
+    str(DENO_BIN) + os.pathsep + os.environ.get("PATH", "")
+)
 
 load_dotenv()
 
