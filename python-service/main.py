@@ -4,9 +4,11 @@ import subprocess
 import secrets
 import traceback
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlparse
 
 import requests
+import yt_dlp
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, HttpUrl
@@ -27,6 +29,7 @@ whisper_model = None
 
 class TranscriptionRequest(BaseModel):
     videoUrl: HttpUrl
+    sourceType: Literal["youtube", "upload"] = "upload"
 
 
 def get_model():
@@ -42,6 +45,39 @@ def get_model():
         print("Whisper model loading completed", flush=True)
 
     return whisper_model
+def download_youtube_audio(url, destination):
+    print("YouTube audio download started", flush=True)
+
+    ydl_options = {
+        "format": "bestaudio/best",
+        "outtmpl": str(destination) + ".%(ext)s",
+        "noplaylist": True,
+        "quiet": False,
+        "no_warnings": False,
+        "socket_timeout": 30,
+        "retries": 3,
+    }
+
+    try:
+        with yt_dlp.YoutubeDL(ydl_options) as ydl:
+            info = ydl.extract_info(str(url), download=True)
+            downloaded_file = Path(ydl.prepare_filename(info))
+
+        if not downloaded_file.exists() or downloaded_file.stat().st_size == 0:
+            raise HTTPException(
+                status_code=422,
+                detail="YouTube audio download produced an empty file"
+            )
+
+        print("YouTube audio download completed", flush=True)
+        return downloaded_file
+
+    except Exception as error:
+        print("YouTube audio download error:", repr(error), flush=True)
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to download YouTube audio. The video may be restricted or unavailable."
+        )
 print("STEP1: Starting Cloudinary video download function")
 
 
@@ -156,14 +192,22 @@ def transcribe_video(
             detail="Invalid API key"
         )
 
+
     with tempfile.TemporaryDirectory() as temp_dir:
 
         video_path = Path(temp_dir) / "video"
         audio_path = Path(temp_dir) / "audio.wav"
 
-        download_video(request.videoUrl, video_path)
+        if request.sourceType == "youtube":
+            video_path = download_youtube_audio(
+                request.videoUrl,
+                video_path
+            )
+        else:
+            download_video(request.videoUrl, video_path)
 
         print("FFmpeg audio extraction started", flush=True)
+
         try:
             subprocess.run(
                 [
@@ -229,7 +273,7 @@ def transcribe_video(
         try:
             segments, info = model.transcribe(
                 str(audio_path),
-                language="hi",
+                language=None,
                 beam_size=5,
                 vad_filter=False,
                 condition_on_previous_text=True

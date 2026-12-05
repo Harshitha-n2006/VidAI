@@ -213,26 +213,48 @@ if (isYouTubeVideo) {
         let transcript = aiContent.transcript?.trim();
 
 
+
 // 6. Transcribe only if a transcript does not already exist
 if (!transcript) {
 
+    let videoUrl;
+    let sourceType;
+
     if (isYouTubeVideo) {
+        videoUrl = videoItem.youtubeUrl;
+        sourceType = "youtube";
 
-        // Retrieve captions directly from YouTube
-        const youtubeData = await getYouTubeTranscript(
-            videoItem.youtubeUrl
-        );
+        // First try retrieving YouTube captions
+        try {
+            const youtubeData = await getYouTubeTranscript(videoUrl);
 
-        transcript = youtubeData.transcript;
+            transcript = youtubeData.transcript?.trim();
+
+            if (transcript) {
+                console.log(
+                    "YouTube transcript retrieved. Language:",
+                    youtubeData.language
+                );
+            }
+
+        } catch (error) {
+            console.log(
+                "YouTube captions unavailable. Trying audio transcription:",
+                error.message
+            );
+        }
+    } else {
+        videoUrl = videoItem.videofile;
+        sourceType = "upload";
+    }
+
+    // Use Python transcription if captions are unavailable
+    if (!transcript) {
 
         console.log(
-            "YouTube transcript retrieved. Language:",
-            youtubeData.language
+            `Starting Python transcription. Source: ${sourceType}`
         );
 
-    } else {
-
-        // Transcribe uploaded video using Python service
         const transcriptionResponse = await undiciFetch(
             process.env.TRANSCRIPTION_SERVICE_URL ||
             "http://127.0.0.1:8001/transcribe",
@@ -244,7 +266,8 @@ if (!transcript) {
                         process.env.TRANSCRIPTION_API_KEY
                 },
                 body: JSON.stringify({
-                    videoUrl: videoItem.videofile
+                    videoUrl,
+                    sourceType
                 }),
                 dispatcher: transcriptionAgent,
                 signal: AbortSignal.timeout(30 * 60 * 1000)
@@ -275,7 +298,7 @@ if (!transcript) {
         transcript = transcriptionData.transcript?.trim();
     }
 
-    // Validate transcript for both video sources
+    // Validate transcript
     if (!transcript) {
         throw new ApiError(
             502,
