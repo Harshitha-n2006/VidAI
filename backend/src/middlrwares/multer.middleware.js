@@ -1,18 +1,23 @@
+
 import multer from "multer";
 import path from "path";
 import crypto from "crypto";
+import fs from "fs";
+
+const tempDir = path.resolve(process.cwd(), "public", "temp");
+
+// Create the temporary folder if it does not exist
+fs.mkdirSync(tempDir, { recursive: true });
 
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
-        cb(null, "./public/temp");
+        cb(null, tempDir);
     },
     filename: function (req, file, cb) {
         const uniqueName = `${crypto.randomUUID()}${path.extname(file.originalname)}`;
         cb(null, uniqueName);
     }
 });
-
-
 
 const fileFilter = (req, file, cb) => {
     if (["videofile", "mediafile"].includes(file.fieldname)) {
@@ -48,8 +53,6 @@ const fileFilter = (req, file, cb) => {
 
     cb(new Error("Unexpected file field"));
 };
-
-
 
 export const upload = multer({
     storage,
